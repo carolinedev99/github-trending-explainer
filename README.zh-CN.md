@@ -23,8 +23,8 @@
 - Xcode 命令行工具：`xcode-select --install`
 
 ```bash
-git clone https://github.com/carolinedev99/github-trending-explainer.git
-cd github-trending-explainer
+git clone https://github.com/carolinedev99/github-trend-explainer.git
+cd github-trend-explainer
 ./build_app.sh
 ```
 
