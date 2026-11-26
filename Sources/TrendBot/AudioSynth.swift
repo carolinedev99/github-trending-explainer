@@ -1,7 +1,7 @@
 import Foundation
 
 /// 本地合成的背景音乐和音效（免费、无版权问题）。
-/// 如果 ~/Movies/GitHub热榜视频/背景音乐/ 里有你自己放的音乐，会优先用你的。
+/// 如果 ~/Movies/GitHub Trending Videos/Background Music/ 里有你自己放的音乐，会优先用你的。
 enum AudioSynth {
     static let rate = 44100
 

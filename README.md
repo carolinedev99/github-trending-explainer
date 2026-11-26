@@ -1,6 +1,6 @@
 # GitHub Trending Explainer
 
-English | [中文](README.zh-CN.md)
+English | [Chinese](README.zh-CN.md)
 
 A macOS app that picks the 10 GitHub projects gaining the most stars today and has Claude explain each one in plain language: what it does, who it is for, and how it could make money. Users can ask follow-up questions and turn any explanation into a vertical explainer video with one click.
 
@@ -28,7 +28,7 @@ cd github-trending-explainer
 ./build_app.sh
 ```
 
-The app is built at `dist/GitHub热榜解读.app`; drag it into Applications. On first launch, right-click it in Finder and choose Open.
+The app is built at `dist/GitHub Trending Explainer.app`; drag it into Applications. On first launch, right-click it in Finder and choose Open.
 
 For video generation, also install:
 
@@ -41,7 +41,7 @@ pip install edge-tts
 
 | Action | How |
 |---|---|
-| Switch language | EN / 中 in the toolbar |
+| Switch language | EN / ZH switch in the toolbar |
 | Fetch today's list | ↻ in the toolbar, or ⌘R |
 | Ask a follow-up | Input box at the bottom of the detail view, ⌘↩ to send |
 | Browse past days | Calendar button in the toolbar |
@@ -63,12 +63,12 @@ GitHub's public API allows 60 requests per hour; each refresh uses about 26.
 
 ## Explainer videos
 
-In Chinese mode, click 「做成科普视频」 (make explainer video) on a project's detail page to generate a vertical video of about 3 minutes:
+Switch to Chinese mode (ZH) and use the video card on a project's detail page to generate a vertical Chinese video of about 3 minutes:
 
 - **Narration**: reads the full explanation word for word, automatically checked against the original text
 - **Visuals**: Claude designs a visual for each part: number cards, comparisons, checklists, step flows, bar charts, original vector illustrations, plus the project's real GitHub page and README screenshots
-- **Audio**: Edge TTS voice (Xiaoyi), word-synced subtitles, background music and transition sounds; music placed in `~/Movies/GitHub热榜视频/背景音乐/` is used first
-- **Output**: `.mp4` video, `.srt` subtitles, `.md` storyboard notes and `.storyboard.json` in `~/Movies/GitHub热榜视频/`
+- **Audio**: Edge TTS voice (Xiaoyi), word-synced subtitles, background music and transition sounds; music placed in `~/Movies/GitHub Trending Videos/Background Music/` is used first
+- **Output**: `.mp4` video, `.srt` subtitles, `.md` storyboard notes and `.storyboard.json` in `~/Movies/GitHub Trending Videos/`
 
 Each video uses 1 Claude call and takes about 8–10 minutes to render. Edge TTS uses Microsoft Edge's read-aloud service; the app can also switch to the built-in macOS voice.
 
@@ -77,7 +77,7 @@ Each video uses 1 Claude call and takes about 8–10 minutes to render. Edge TTS
 | Content | Location |
 |---|---|
 | Daily lists, explanations, follow-ups | `~/Library/Application Support/TrendBot/reports/` (Chinese) and `reports/en/` (English) |
-| Videos | `~/Movies/GitHub热榜视频/` |
+| Videos | `~/Movies/GitHub Trending Videos/` |
 
 The app connects only to github.com and api.github.com; Claude sign-in is managed by Claude Code.
 
@@ -109,7 +109,7 @@ Environment variables for video debugging:
 
 If this tool is useful to you, a coffee helps keep it maintained and new tools coming.
 
-[![Ko-fi](https://img.shields.io/badge/Ko--fi-Buy%20me%20a%20coffee-FF5E5B?logo=ko-fi&logoColor=white)](https://ko-fi.com/carolinedev99)
+[![Ko-fi](https://img.shields.io/badge/Ko--fi-Buy%20me%20a%20coffee-FF5E5B?logo=ko-fi&logoColor=white)](https://ko-fi.com/carolinedev99/?hidefeed=true&widget=true&embed=true)
 
 ## License
 

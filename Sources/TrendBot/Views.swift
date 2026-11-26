@@ -26,7 +26,7 @@ struct ContentView: View {
             ToolbarItemGroup {
                 Picker(tr("语言", "Language"), selection: $lang) {
                     Text("EN").tag("en")
-                    Text("中").tag("zh")
+                    Text("ZH").tag("zh")
                 }
                 .pickerStyle(.segmented)
                 .fixedSize()
@@ -90,7 +90,7 @@ struct SidebarView: View {
                     Section {
                         ForEach(report.entries) { RepoRow(entry: $0).tag($0.id) }
                     } header: {
-                        Text(tr("抓取于 ", "Fetched ") + report.fetchedAt.formatted(date: .abbreviated, time: .shortened))
+                        Text(tr("抓取于 ", "Fetched ") + report.fetchedAt.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened).locale(Locale(identifier: Lang.isEN ? "en_US" : "zh_CN"))))
                     }
                 }
             } else {
@@ -391,7 +391,7 @@ struct VideoCard: View {
                 } else {
                     Text("配音：macOS 自带 · 婷婷（安装 edge-tts 后可选更自然的声音）").uiFont(15).foregroundStyle(.secondary)
                 }
-                Text("想用自己的背景音乐？放进 ~/Movies/GitHub热榜视频/背景音乐/ 即可，否则自动生成轻快配乐。")
+                Text("想用自己的背景音乐？放进 ~/Movies/GitHub Trending Videos/Background Music/ 即可，否则自动生成轻快配乐。")
                     .uiFont(15).foregroundStyle(.secondary)
             }
         }

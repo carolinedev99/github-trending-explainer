@@ -77,6 +77,7 @@ enum Paths {
     private static let reportsEn = dir(reportsZh.appendingPathComponent("en"))
     /// 中文日报在 reports/，英文日报在 reports/en/
     static var reports: URL { Lang.isEN ? reportsEn : reportsZh }
+    static var reportsZhDir: URL { reportsZh }
     /// claude 在这个空目录里运行，避免读到别的项目的 CLAUDE.md
     static let workspace = dir(base.appendingPathComponent("workspace"))
 

@@ -28,7 +28,7 @@ cd github-trending-explainer
 ./build_app.sh
 ```
 
-应用生成在 `dist/GitHub热榜解读.app`，拖进「应用程序」文件夹即可。首次打开时在 Finder 里右键 → 打开。
+应用生成在 `dist/GitHub Trending Explainer.app`，拖进「应用程序」文件夹即可。首次打开时在 Finder 里右键 → 打开。
 
 如果要做视频，再安装：
 
@@ -41,7 +41,7 @@ pip install edge-tts
 
 | 操作 | 方式 |
 |---|---|
-| 切换语言 | 工具栏的 EN / 中 |
+| 切换语言 | 工具栏的 EN / ZH 切换 |
 | 抓取今日榜单 | 右上角 ↻ 或 ⌘R |
 | 追问 | 详情页底部输入框，⌘↩ 发送 |
 | 查看历史日报 | 右上角日历按钮 |
@@ -67,8 +67,8 @@ GitHub 公开接口每小时可查询 60 次，每次刷新约用 26 次。
 
 - **旁白**：逐字朗读完整解读，生成后自动核对与原文一致
 - **画面**：Claude 为每段内容设计画面，包括数字卡片、对比图、清单、流程图、柱状图、原创矢量插画，以及项目真实页面和 README 截图
-- **声音**：Edge TTS 配音（晓伊），逐字同步字幕，配乐和转场音效；把自己的音乐放进 `~/Movies/GitHub热榜视频/背景音乐/` 会优先使用
-- **输出**：`~/Movies/GitHub热榜视频/` 下的 `.mp4` 视频、`.srt` 字幕、`.md` 分镜说明和 `.storyboard.json` 分镜文件
+- **声音**：Edge TTS 配音（晓伊），逐字同步字幕，配乐和转场音效；把自己的音乐放进 `~/Movies/GitHub Trending Videos/Background Music/` 会优先使用
+- **输出**：`~/Movies/GitHub Trending Videos/` 下的 `.mp4` 视频、`.srt` 字幕、`.md` 分镜说明和 `.storyboard.json` 分镜文件
 
 每个视频调用 1 次 Claude，渲染约 8～10 分钟。Edge TTS 使用微软 Edge 的朗读服务，也可以在应用里切换为 macOS 自带配音。
 
@@ -77,7 +77,7 @@ GitHub 公开接口每小时可查询 60 次，每次刷新约用 26 次。
 | 内容 | 位置 |
 |---|---|
 | 日报、解读、追问记录 | `~/Library/Application Support/TrendBot/reports/`（中文）和 `reports/en/`（英文） |
-| 视频 | `~/Movies/GitHub热榜视频/` |
+| 视频 | `~/Movies/GitHub Trending Videos/` |
 
 应用只连接 github.com 和 api.github.com，Claude 的登录由 Claude Code 管理。
 
@@ -109,7 +109,7 @@ TRENDBOT_REPO=owner/name .build/release/TrendBot --videotest
 
 如果这个工具对你有帮助，欢迎请我喝杯咖啡，支持它的维护和更多新工具的开发。
 
-[![Ko-fi](https://img.shields.io/badge/Ko--fi-Buy%20me%20a%20coffee-FF5E5B?logo=ko-fi&logoColor=white)](https://ko-fi.com/carolinedev99)
+[![Ko-fi](https://img.shields.io/badge/Ko--fi-Buy%20me%20a%20coffee-FF5E5B?logo=ko-fi&logoColor=white)](https://ko-fi.com/carolinedev99/?hidefeed=true&widget=true&embed=true)
 
 ## 许可证
 

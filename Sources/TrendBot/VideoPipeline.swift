@@ -74,9 +74,19 @@ enum VideoMaker {
     nonisolated static let rate = "+30%"
 
     static let outputDir: URL = {
-        let u = FileManager.default.urls(for: .moviesDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("GitHub热榜视频")
-        try? FileManager.default.createDirectory(at: u.appendingPathComponent("背景音乐"), withIntermediateDirectories: true)
+        let fm = FileManager.default
+        let movies = fm.urls(for: .moviesDirectory, in: .userDomainMask)[0]
+        let u = movies.appendingPathComponent("GitHub Trending Videos")
+        // 旧版本的中文文件夹名：首次运行时整体改名过来
+        let old = movies.appendingPathComponent("GitHub热榜视频")
+        if fm.fileExists(atPath: old.path), !fm.fileExists(atPath: u.path) {
+            try? fm.moveItem(at: old, to: u)
+            let oldMusic = u.appendingPathComponent("背景音乐")
+            if fm.fileExists(atPath: oldMusic.path) {
+                try? fm.moveItem(at: oldMusic, to: u.appendingPathComponent("Background Music"))
+            }
+        }
+        try? fm.createDirectory(at: u.appendingPathComponent("Background Music"), withIntermediateDirectories: true)
         return u
     }()
 
@@ -397,7 +407,7 @@ enum VideoMaker {
         args += ["-filter_complex", filter, "-map", "[v]", "-t", String(format: "%.3f", total), voice.path]
         _ = try await Shell.run(ffmpeg, args)
 
-        let userMusic = (try? FileManager.default.contentsOfDirectory(at: outputDir.appendingPathComponent("背景音乐"),
+        let userMusic = (try? FileManager.default.contentsOfDirectory(at: outputDir.appendingPathComponent("Background Music"),
                                                                        includingPropertiesForKeys: nil))?
             .filter { ["mp3", "m4a", "wav", "aac", "flac"].contains($0.pathExtension.lowercased()) }
             .randomElement()

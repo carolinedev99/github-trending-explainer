@@ -43,7 +43,7 @@ enum Entry {
             NSApplication.shared.setActivationPolicy(.prohibited)
             Task { @MainActor in
                 let repo = TrendingRepo(fullName: CommandLine.arguments[i + 1], description: "", language: nil, stars: "", forks: "", starsToday: "")
-                guard let shot = await PageCapture.capture(repo) else { print("截图失败"); exit(1) }
+                guard let shot = await PageCapture.capture(repo) else { print("Page capture failed"); exit(1) }
                 print("size", shot.pixelSize, "anchors", shot.anchors.count)
                 shot.anchors.prefix(15).forEach { print(Int($0.y), $0.text) }
                 if let cg = shot.image.cgImage(forProposedRect: nil, context: nil, hints: nil) {
@@ -61,19 +61,21 @@ enum Entry {
                 do {
                     let dec = JSONDecoder()
                     dec.dateDecodingStrategy = .iso8601
-                    let files = try FileManager.default.contentsOfDirectory(atPath: Paths.reports.path).sorted(by: >)
+                    // 视频只有中文版：读中文日报
+                    let dir = Paths.reportsZhDir
+                    let files = try FileManager.default.contentsOfDirectory(atPath: dir.path).filter { $0.hasSuffix(".json") }.sorted(by: >)
                     let want = ProcessInfo.processInfo.environment["TRENDBOT_REPO"]
-                    let reports = files.compactMap { try? dec.decode(DailyReport.self, from: Data(contentsOf: Paths.reports.appendingPathComponent($0))) }
+                    let reports = files.compactMap { try? dec.decode(DailyReport.self, from: Data(contentsOf: dir.appendingPathComponent($0))) }
                     let pick = want.map { w in reports.lazy.compactMap { $0.entries.first { $0.id == w && $0.analysis != nil } }.first }
                         ?? reports.first?.entries.first { $0.analysis != nil }
                     guard let e = pick else {
-                        print("没有已分析的日报，请先在应用里抓取一次"); exit(1)
+                        print("No analyzed Chinese report found. Fetch once in the app in Chinese mode first."); exit(1)
                     }
                     let url = try await VideoMaker.make(entry: e, voice: VoiceEngine.voices[0].id, model: "sonnet") { print($0) }
                     print(url.path)
                     exit(0)
                 } catch {
-                    print("失败：\(error.localizedDescription)"); exit(1)
+                    print("Failed: \(error.localizedDescription)"); exit(1)
                 }
             }
             RunLoop.main.run()
@@ -82,14 +84,14 @@ enum Entry {
             Task {
                 do {
                     for name in CommandLine.arguments.drop { $0 != "--calibrate" }.dropFirst() {
-                        print("校准", name, await TrendingScraper.estimateToday(name) ?? -1)
+                        print("calibrate", name, await TrendingScraper.estimateToday(name) ?? -1)
                     }
                     let repos = try await TrendingScraper.fetch(limit: 10)
                     for (i, r) in repos.enumerated() {
-                        print("\(i + 1). \(r.fullName)  \(r.todayLabel)  ★\(r.stars)  [\(r.source ?? "热榜")]  \(r.description.prefix(40))")
+                        print("\(i + 1). \(r.fullName)  \(r.todayLabel)  ★\(r.stars)  [\(r.isSearchPick ? r.sourceLabel : tr("热榜", "Trending"))]  \(r.description.prefix(40))")
                     }
                     exit(0)
-                } catch { print("失败：\(error.localizedDescription)"); exit(1) }
+                } catch { print("Failed: \(error.localizedDescription)"); exit(1) }
             }
             RunLoop.main.run()
         } else if CommandLine.arguments.contains("--selftest") {
@@ -102,15 +104,15 @@ enum Entry {
                     }
                     let model = CommandLine.arguments.contains("--haiku") ? "haiku" : "sonnet"
                     let (a, sid) = try await Analyzer.analyze(repos[0], model: model)
-                    print("\n== 分析 \(repos[0].fullName)（session \(sid ?? "nil")）==")
-                    print("一句话：\(a.oneLiner)\n评分：\(a.score)  标签：\(a.tags)")
-                    a.monetization.forEach { print("- [\($0.difficulty)] \($0.title)") }
+                    print("\n== Analysis: \(repos[0].fullName) (session \(sid ?? "nil")) ==")
+                    print("One-liner: \(a.oneLiner)\nScore: \(a.score)  Tags: \(a.tags)")
+                    a.monetization.forEach { print("- [\(Lang.isEN ? ["低": "Easy", "中": "Medium", "高": "Hard"][$0.difficulty] ?? $0.difficulty : $0.difficulty)] \($0.title)") }
                     let entry = RepoEntry(rank: 1, repo: repos[0], analysis: a, sessionId: sid)
                     let (ans, sid2) = try await Analyzer.ask(tr("用一句话回答：它最适合卖给谁？", "Answer in one sentence: who is the best customer for it?"), entry: entry, model: model)
-                    print("\n== 追问（session \(sid2 ?? "nil")，与上面相同说明接上了会话）==\n\(ans)")
+                    print("\n== Follow-up (session \(sid2 ?? "nil"); same as above means the session continued) ==\n\(ans)")
                     exit(0)
                 } catch {
-                    print("自检失败：\(error.localizedDescription)")
+                    print("Self-test failed: \(error.localizedDescription)")
                     exit(1)
                 }
             }
