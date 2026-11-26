@@ -21,7 +21,7 @@ enum Narration {
         func add(_ section: Int, _ text: String) {
             for s in split(text.zhPunct) { out.append(NarrationSentence(id: out.count, section: section, text: s)) }
         }
-        let where_ = entry.repo.isSearchPick ? "GitHub \(entry.repo.sourceLabel)项目，今日热度第 \(entry.rank) 名。" : "GitHub 今日热榜第 \(entry.rank) 名。"
+        let where_ = entry.repo.isSearchPick ? "GitHub \(entry.repo.sourceLabelZh)项目，今日热度第 \(entry.rank) 名。" : "GitHub 今日热榜第 \(entry.rank) 名。"
         add(0, where_ + entry.repo.name + "。")
         add(1, "一句话。" + a.oneLiner)
         add(2, "通俗解释。" + a.plainExplanation)
@@ -278,7 +278,7 @@ enum StoryboardMaker {
             if section == 0 {
                 v.type = "stat"
                 v.title = entry.repo.name
-                v.value = entry.repo.todayLabel
+                v.value = entry.repo.todayLabelZh
                 v.label = "今日新增星标" + (entry.repo.todayEstimated == true ? "（估算）" : "")
             } else if (startIndex + k) % 2 == 1, page != nil {
                 v.type = "page"

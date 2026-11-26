@@ -6,8 +6,8 @@ enum ScrapeError: LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .http(let code): return "GitHub 返回了 HTTP \(code)，请稍后重试"
-        case .empty: return "没有在 GitHub Trending 页面里解析到仓库，页面结构可能变了"
+        case .http(let code): return tr("GitHub 返回了 HTTP \(code)，请稍后重试", "GitHub returned HTTP \(code). Please try again later.")
+        case .empty: return tr("没有在 GitHub Trending 页面里解析到仓库，页面结构可能变了", "No repositories found on the GitHub Trending page; its layout may have changed.")
         }
     }
 }

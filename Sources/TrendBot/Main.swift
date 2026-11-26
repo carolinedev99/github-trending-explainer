@@ -10,7 +10,7 @@ struct TrendBotApp: App {
     }
 
     var body: some Scene {
-        WindowGroup("GitHub 热榜解读") {
+        WindowGroup(tr("GitHub 热榜解读", "GitHub Trending Explainer")) {
             ContentView()
                 .environmentObject(store)
                 .environment(\.uiScale, scale)
@@ -21,13 +21,13 @@ struct TrendBotApp: App {
         .commands {
             CommandGroup(after: .toolbar) {
                 Divider()
-                Button("放大字号") { scale = UIScale.clamp(scale + UIScale.step) }
+                Button(tr("放大字号", "Larger Text")) { scale = UIScale.clamp(scale + UIScale.step) }
                     .keyboardShortcut("=", modifiers: .command)
                     .disabled(scale >= UIScale.range.upperBound)
-                Button("缩小字号") { scale = UIScale.clamp(scale - UIScale.step) }
+                Button(tr("缩小字号", "Smaller Text")) { scale = UIScale.clamp(scale - UIScale.step) }
                     .keyboardShortcut("-", modifiers: .command)
                     .disabled(scale <= UIScale.range.lowerBound)
-                Button("默认字号") { scale = 1.0 }
+                Button(tr("默认字号", "Default Text Size")) { scale = 1.0 }
                     .keyboardShortcut("0", modifiers: .command)
             }
         }
@@ -106,7 +106,7 @@ enum Entry {
                     print("一句话：\(a.oneLiner)\n评分：\(a.score)  标签：\(a.tags)")
                     a.monetization.forEach { print("- [\($0.difficulty)] \($0.title)") }
                     let entry = RepoEntry(rank: 1, repo: repos[0], analysis: a, sessionId: sid)
-                    let (ans, sid2) = try await Analyzer.ask("用一句话回答：它最适合卖给谁？", entry: entry, model: model)
+                    let (ans, sid2) = try await Analyzer.ask(tr("用一句话回答：它最适合卖给谁？", "Answer in one sentence: who is the best customer for it?"), entry: entry, model: model)
                     print("\n== 追问（session \(sid2 ?? "nil")，与上面相同说明接上了会话）==\n\(ans)")
                     exit(0)
                 } catch {

@@ -3,11 +3,11 @@ import SwiftUI
 
 @MainActor
 final class Store: ObservableObject {
-    static let models: [(id: String, label: String)] = [
-        ("sonnet", "Sonnet（推荐，省额度）"),
-        ("opus", "Opus（更聪明，更耗额度）"),
-        ("haiku", "Haiku（最快）"),
-    ]
+    static var models: [(id: String, label: String)] { [
+        ("sonnet", tr("Sonnet（推荐，省额度）", "Sonnet (recommended, lighter on usage)")),
+        ("opus", tr("Opus（更聪明，更耗额度）", "Opus (smartest, uses more)")),
+        ("haiku", tr("Haiku（最快）", "Haiku (fastest)")),
+    ] }
 
     @Published var reports: [String: DailyReport] = [:]
     @Published var selectedDate: String = DateKey.today()
@@ -33,6 +33,16 @@ final class Store: ObservableObject {
     }
 
     var current: DailyReport? { reports[selectedDate] }
+
+    /// 切换界面语言：两种语言的日报分开存，切换后重新载入
+    func languageChanged() {
+        reports = [:]
+        banner = nil
+        refreshDates()
+        let today = DateKey.today()
+        selectedDate = availableDates.contains(today) ? today : (availableDates.first ?? today)
+        if availableDates.contains(selectedDate) { _ = load(selectedDate) }
+    }
 
     func entry(_ id: String) -> RepoEntry? {
         current?.entries.first { $0.id == id }
@@ -84,7 +94,7 @@ final class Store: ObservableObject {
     func fetchToday() async {
         guard !isFetching else { return }
         isFetching = true
-        banner = "正在抓取 GitHub 今日热榜…"
+        banner = tr("正在抓取 GitHub 今日热榜…", "Fetching today's GitHub trending…")
         defer { isFetching = false }
 
         let date = DateKey.today()
@@ -106,7 +116,7 @@ final class Store: ObservableObject {
             banner = nil
             await analyzeMissing(date)
         } catch {
-            banner = "抓取失败：\(error.localizedDescription)"
+            banner = tr("抓取失败：", "Fetch failed: ") + error.localizedDescription
         }
     }
 

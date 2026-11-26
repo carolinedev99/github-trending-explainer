@@ -154,12 +154,12 @@ struct VideoFrameView: View {
     private var header: some View {
         VStack(alignment: .leading, spacing: 20) {
             HStack(spacing: 14) {
-                Text(ctx.entry.repo.isSearchPick ? "\(ctx.entry.repo.sourceLabel) · 今日热度 No.\(ctx.entry.rank)" : "GitHub 今日热榜 No.\(ctx.entry.rank)")
+                Text(ctx.entry.repo.isSearchPick ? "\(ctx.entry.repo.sourceLabelZh) · 今日热度 No.\(ctx.entry.rank)" : "GitHub 今日热榜 No.\(ctx.entry.rank)")
                     .font(.system(size: 30, weight: .heavy))
                     .foregroundStyle(.white)
                     .padding(.horizontal, 20).padding(.vertical, 9)
                     .background(Capsule().fill(Palette.ink))
-                Text("\(ctx.entry.repo.todayLabel) ★ 今日")
+                Text("\(ctx.entry.repo.todayLabelZh) ★ 今日")
                     .font(.system(size: 28, weight: .bold, design: .monospaced))
                     .foregroundStyle(Palette.orange)
                 Spacer()

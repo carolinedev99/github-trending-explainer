@@ -7,7 +7,8 @@ enum ClaudeError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .notFound:
-            return "没找到 claude 命令行工具。请在终端运行 `claude` 并登录你的 Claude Pro 账号后再试。"
+            return tr("没找到 claude 命令行工具。请在终端运行 `claude` 并登录 Claude 订阅账号后再试。",
+                      "Claude Code was not found. Run `claude` in Terminal and sign in to a Claude subscription, then try again.")
         case .failed(let msg):
             return msg
         }
@@ -78,12 +79,12 @@ enum ClaudeRunner {
         guard let obj = try? JSONSerialization.jsonObject(with: outData) as? [String: Any] else {
             let msg = String(decoding: errData.isEmpty ? outData : errData, as: UTF8.self)
                 .trimmingCharacters(in: .whitespacesAndNewlines)
-            if p.terminationReason == .uncaughtSignal { throw ClaudeError.failed("Claude 超时未响应，请重试") }
-            throw ClaudeError.failed(msg.isEmpty ? "claude 运行失败（退出码 \(p.terminationStatus)）" : String(msg.prefix(800)))
+            if p.terminationReason == .uncaughtSignal { throw ClaudeError.failed(tr("Claude 超时未响应，请重试", "Claude timed out. Please try again.")) }
+            throw ClaudeError.failed(msg.isEmpty ? tr("claude 运行失败（退出码 \(p.terminationStatus)）", "claude failed (exit code \(p.terminationStatus))") : String(msg.prefix(800)))
         }
         let text = obj["result"] as? String ?? ""
         if (obj["is_error"] as? Bool) == true {
-            throw ClaudeError.failed(text.isEmpty ? "Claude 返回了错误（可能是额度用完或未登录）" : text)
+            throw ClaudeError.failed(text.isEmpty ? tr("Claude 返回了错误（可能是额度用完或未登录）", "Claude returned an error (usage limit reached or not signed in)") : text)
         }
         var structured: Data?
         if let so = obj["structured_output"], !(so is NSNull) {

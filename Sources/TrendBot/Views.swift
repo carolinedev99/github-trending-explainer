@@ -3,7 +3,9 @@ import SwiftUI
 struct ContentView: View {
     @EnvironmentObject var store: Store
     @State private var selection: String?
-    @AppStorage(UIScale.key) private var scale = 1.0
+    @AppStorage(Lang.key) private var lang = "en"
+
+    private var busy: Bool { store.isFetching || !store.analyzing.isEmpty || !store.chatting.isEmpty }
 
     var body: some View {
         NavigationSplitView {
@@ -13,29 +15,31 @@ struct ContentView: View {
             if let id = selection, let entry = store.entry(id) {
                 RepoDetailView(entry: entry).id(id)
             } else {
-                ContentUnavailableView("选一个仓库看看",
+                ContentUnavailableView(tr("选一个仓库看看", "Pick a repository"),
                                        systemImage: "sparkles",
-                                       description: Text("左侧是 GitHub 今日最热的仓库，点开就能看通俗解释和变现思路，还能继续追问。"))
+                                       description: Text(tr("左侧是 GitHub 今日最热的仓库，点开就能看通俗解释和变现思路，还能继续追问。",
+                                                            "On the left are today's hottest GitHub repositories. Open one for a plain explanation, monetization ideas and follow-up questions.")))
             }
         }
-        .navigationTitle("GitHub 热榜解读")
+        .navigationTitle(tr("GitHub 热榜解读", "GitHub Trending Explainer"))
         .toolbar {
             ToolbarItemGroup {
-                ControlGroup {
-                    Button { scale = UIScale.clamp(scale - UIScale.step) } label: {
-                        Label("缩小字号", systemImage: "textformat.size.smaller")
-                    }
-                    .disabled(scale <= UIScale.range.lowerBound)
-                    .help("缩小字号（⌘-）")
-                    Button { scale = UIScale.clamp(scale + UIScale.step) } label: {
-                        Label("放大字号", systemImage: "textformat.size.larger")
-                    }
-                    .disabled(scale >= UIScale.range.upperBound)
-                    .help("放大字号（⌘+），当前 \(Int((scale * 100).rounded()))%")
+                Picker(tr("语言", "Language"), selection: $lang) {
+                    Text("EN").tag("en")
+                    Text("中").tag("zh")
                 }
+                .pickerStyle(.segmented)
+                .fixedSize()
+                .disabled(busy)
+                .help(tr("切换界面语言（视频只有中文版）", "Switch language (videos are Chinese only)"))
+                .onChange(of: lang) {
+                    store.languageChanged()
+                    selection = nil
+                }
+
                 Menu {
                     ForEach(store.availableDates, id: \.self) { d in
-                        Button(d == DateKey.today() ? "\(d)（今天）" : d) {
+                        Button(d == DateKey.today() ? d + tr("（今天）", " (today)") : d) {
                             store.select(d)
                             selection = nil
                         }
@@ -43,22 +47,22 @@ struct ContentView: View {
                 } label: {
                     Label(store.selectedDate, systemImage: "calendar")
                 }
-                .help("查看历史日报")
+                .help(tr("查看历史日报", "Past daily lists"))
                 .disabled(store.availableDates.isEmpty)
 
-                Picker("模型", selection: $store.model) {
+                Picker(tr("模型", "Model"), selection: $store.model) {
                     ForEach(Store.models, id: \.id) { Text($0.label).tag($0.id) }
                 }
-                .help("所有调用都走你的 Claude Pro 订阅额度")
+                .help(tr("所有调用都使用 Claude 订阅额度", "All calls use the Claude subscription"))
 
                 Button {
                     Task { await store.fetchToday() }
                 } label: {
-                    Label("抓取今日热榜", systemImage: "arrow.clockwise")
+                    Label(tr("抓取今日热榜", "Fetch today's trending"), systemImage: "arrow.clockwise")
                 }
                 .disabled(store.isFetching)
                 .keyboardShortcut("r")
-                .help("抓取今日 Top \(store.topN) 并让 Claude 分析（⌘R）")
+                .help(tr("抓取今日 Top \(store.topN) 并让 Claude 分析（⌘R）", "Fetch today's top \(store.topN) and analyze with Claude (⌘R)"))
             }
         }
     }
@@ -86,15 +90,15 @@ struct SidebarView: View {
                     Section {
                         ForEach(report.entries) { RepoRow(entry: $0).tag($0.id) }
                     } header: {
-                        Text("抓取于 \(report.fetchedAt.formatted(date: .abbreviated, time: .shortened))")
+                        Text(tr("抓取于 ", "Fetched ") + report.fetchedAt.formatted(date: .abbreviated, time: .shortened))
                     }
                 }
             } else {
                 VStack(spacing: 14) {
                     Spacer()
                     Image(systemName: "chart.line.uptrend.xyaxis").uiFont(52).foregroundStyle(.tint)
-                    Text("还没有今天的数据").uiFont(20, .semibold)
-                    Button("抓取今日热榜") { Task { await store.fetchToday() } }
+                    Text(tr("还没有今天的数据", "No data for today yet")).uiFont(20, .semibold)
+                    Button(tr("抓取今日热榜", "Fetch today's trending")) { Task { await store.fetchToday() } }
                         .buttonStyle(.borderedProminent)
                         .disabled(store.isFetching)
                     Spacer()
@@ -122,9 +126,9 @@ struct RepoRow: View {
                     if let a = entry.analysis {
                         Text(a.oneLiner.zhPunct)
                     } else if store.analyzing.contains(entry.id) {
-                        Text("Claude 正在解读…").italic()
+                        Text(tr("Claude 正在解读…", "Claude is analyzing…")).italic()
                     } else if entry.lastError != nil {
-                        Text("分析失败，点开重试").foregroundStyle(.red)
+                        Text(tr("分析失败，点开重试", "Analysis failed; open to retry")).foregroundStyle(.red)
                     } else {
                         Text(entry.repo.description)
                     }
@@ -158,7 +162,7 @@ struct ScoreView: View {
                     .foregroundStyle(i <= score ? Color.green : Color.secondary.opacity(0.5))
             }
         }
-        .help("变现潜力 \(score)/5")
+        .help(tr("变现潜力 ", "Monetization potential ") + "\(score)/5")
     }
 }
 
@@ -169,12 +173,17 @@ struct RepoDetailView: View {
     let entry: RepoEntry
     @State private var input = ""
 
-    private let quickQuestions = [
+    private var quickQuestions: [String] { Lang.isEN ? [
+        "I can't code. How could I make money with it, and what's the first step?",
+        "How does it compare with similar products? Who are the competitors?",
+        "If I turned it into a paid service, where would I find customers?",
+        "Give me a 30-day launch plan",
+    ] : [
         "我不会写代码，能怎么用它赚钱？第一步做什么？",
         "它和市面上同类产品比有什么优势？有哪些竞品？",
         "如果做成付费服务，目标客户在哪里找？",
         "给我一个 30 天的落地计划",
-    ]
+    ] }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -209,16 +218,16 @@ struct RepoDetailView: View {
             HStack(alignment: .firstTextBaseline) {
                 Text(entry.repo.fullName).uiFont(28, .bold)
                 Spacer()
-                Link(destination: entry.repo.url) { Label("在 GitHub 打开", systemImage: "arrow.up.right.square") }
+                Link(destination: entry.repo.url) { Label(tr("在 GitHub 打开", "Open on GitHub"), systemImage: "arrow.up.right.square") }
             }
             if !entry.repo.description.isEmpty {
                 Text(entry.repo.description).foregroundStyle(.secondary)
             }
             HStack(spacing: 16) {
                 if let lang = entry.repo.language { Label(lang, systemImage: "chevron.left.forwardslash.chevron.right") }
-                Label("\(entry.repo.stars) 星", systemImage: "star")
-                Label("今日 \(entry.repo.todayLabel)", systemImage: "flame")
-                Label("\(entry.repo.forks) fork", systemImage: "tuningfork")
+                Label(entry.repo.stars + tr(" 星", " stars"), systemImage: "star")
+                Label(tr("今日 ", "Today ") + entry.repo.todayLabel, systemImage: "flame")
+                Label(entry.repo.forks + tr(" fork", " forks"), systemImage: "tuningfork")
             }
             .uiFont(17)
             .foregroundStyle(.secondary)
@@ -236,11 +245,11 @@ struct RepoDetailView: View {
     @ViewBuilder
     private var analysisSection: some View {
         if let a = entry.analysis {
-            Card(title: "一句话", icon: "text.quote") { BodyText(a.oneLiner, size: 24).fontWeight(.medium) }
-            Card(title: "通俗解释", icon: "lightbulb") { MarkdownText(text: a.plainExplanation) }
-            Card(title: "打个比方", icon: "figure.and.child.holdinghands") { BodyText(a.analogy.indented, size: 17) }
-            Card(title: "谁会用它", icon: "person.2") { BodyText(a.whoUses.indented, size: 17) }
-            Card(title: "变现思路", icon: "dollarsign.circle", trailing: AnyView(ScoreView(score: a.score))) {
+            Card(title: tr("一句话", "In one sentence"), icon: "text.quote") { BodyText(a.oneLiner, size: 24).fontWeight(.medium) }
+            Card(title: tr("通俗解释", "Plain explanation"), icon: "lightbulb") { MarkdownText(text: a.plainExplanation) }
+            Card(title: tr("打个比方", "An analogy"), icon: "figure.and.child.holdinghands") { BodyText(a.analogy.indented, size: 17) }
+            Card(title: tr("谁会用它", "Who uses it"), icon: "person.2") { BodyText(a.whoUses.indented, size: 17) }
+            Card(title: tr("变现思路", "Monetization ideas"), icon: "dollarsign.circle", trailing: AnyView(ScoreView(score: a.score))) {
                 VStack(alignment: .leading, spacing: 12) {
                     ForEach(Array(a.monetization.enumerated()), id: \.offset) { i, idea in
                         VStack(alignment: .leading, spacing: 4) {
@@ -257,26 +266,26 @@ struct RepoDetailView: View {
                     }
                 }
             }
-            Card(title: "风险提醒", icon: "exclamationmark.triangle") { BodyText(a.risks.indented, size: 17) }
-            VideoCard(entry: entry)
+            Card(title: tr("风险提醒", "Risks"), icon: "exclamationmark.triangle") { BodyText(a.risks.indented, size: 17) }
+            if !Lang.isEN { VideoCard(entry: entry) }
             HStack {
                 Spacer()
-                Button("重新分析") { Task { await store.analyze(entry.id) } }
+                Button(tr("重新分析", "Re-analyze")) { Task { await store.analyze(entry.id) } }
                     .disabled(store.analyzing.contains(entry.id))
                     .controlSize(.small)
             }
         } else if store.analyzing.contains(entry.id) {
             HStack(spacing: 10) {
                 ProgressView().controlSize(.small)
-                Text("Claude 正在阅读 README 并思考变现思路，通常需要 20~60 秒…").foregroundStyle(.secondary)
+                Text(tr("Claude 正在阅读 README 并思考变现思路，通常需要 20~60 秒…", "Claude is reading the README and thinking about monetization; this usually takes 20–60 seconds…")).foregroundStyle(.secondary)
             }
             .padding(.vertical, 20)
         } else {
             VStack(alignment: .leading, spacing: 10) {
                 if let err = entry.lastError {
-                    Text("分析失败：\(err)").foregroundStyle(.red)
+                    Text(tr("分析失败：", "Analysis failed: ") + err).foregroundStyle(.red)
                 }
-                Button(entry.lastError == nil ? "让 Claude 分析这个仓库" : "重试") {
+                Button(entry.lastError == nil ? tr("让 Claude 分析这个仓库", "Analyze with Claude") : tr("重试", "Retry")) {
                     Task { await store.analyze(entry.id) }
                 }
                 .buttonStyle(.borderedProminent)
@@ -287,15 +296,15 @@ struct RepoDetailView: View {
     private var chatSection: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Label("继续追问", systemImage: "bubble.left.and.bubble.right").uiFont(20, .semibold)
+                Label(tr("继续追问", "Follow-up questions"), systemImage: "bubble.left.and.bubble.right").uiFont(20, .semibold)
                 Spacer()
                 if !entry.messages.isEmpty {
-                    Button("清空对话") { store.clearChat(entry.id) }.controlSize(.small)
+                    Button(tr("清空对话", "Clear chat")) { store.clearChat(entry.id) }.controlSize(.small)
                 }
             }
             .padding(.top, 8)
             if entry.messages.isEmpty {
-                Text("对这个项目感兴趣？直接问，Claude 记得它刚读过的 README，也可以上网查资料。")
+                Text(tr("对这个项目感兴趣？直接问，Claude 记得它刚读过的 README，也可以上网查资料。", "Curious about this project? Ask away. Claude remembers the README it just read and can search the web."))
                     .uiFont(17).foregroundStyle(.secondary)
                 FlowButtons(items: quickQuestions) { q in Task { await store.ask(q, about: entry.id) } }
                     .disabled(store.chatting.contains(entry.id))
@@ -304,7 +313,7 @@ struct RepoDetailView: View {
             if store.chatting.contains(entry.id) {
                 HStack(spacing: 8) {
                     ProgressView().controlSize(.small)
-                    Text("Claude 正在思考…").foregroundStyle(.secondary)
+                    Text(tr("Claude 正在思考…", "Claude is thinking…")).foregroundStyle(.secondary)
                 }
             }
         }
@@ -312,7 +321,7 @@ struct RepoDetailView: View {
 
     private var inputBar: some View {
         HStack(spacing: 8) {
-            TextField("问点什么，比如「怎么把它做成付费产品？」", text: $input, axis: .vertical)
+            TextField(tr("问点什么，比如「怎么把它做成付费产品？」", "Ask something, e.g. \"How could this become a paid product?\""), text: $input, axis: .vertical)
                 .textFieldStyle(.plain)
                 .lineLimit(1...5)
                 .padding(8)
@@ -415,7 +424,7 @@ struct DifficultyBadge: View {
     let level: String
     var color: Color { level == "低" ? .green : level == "中" ? .orange : .red }
     var body: some View {
-        Text("难度 \(level)").uiFont(15, .bold)
+        Text(Lang.isEN ? (level == "低" ? "Easy" : level == "中" ? "Medium" : "Hard") : "难度 \(level)").uiFont(15, .bold)
             .padding(.horizontal, 8).padding(.vertical, 2)
             .background(Capsule().fill(color.opacity(0.18)))
             .foregroundStyle(color)
@@ -431,7 +440,7 @@ struct MessageBubble: View {
                 switch message.role {
                 case .user: BodyText(message.text, size: 17)
                 case .assistant: MarkdownText(text: message.text)
-                case .error: Text("出错了：\(message.text)").foregroundStyle(.red)
+                case .error: Text(tr("出错了：", "Error: ") + message.text).foregroundStyle(.red)
                 }
             }
             .padding(16)
@@ -556,7 +565,7 @@ enum Theme {
             : NSColor(red: 1.0, green: 0.988, blue: 0.96, alpha: 1)
     })
     /// 中文排版习惯：段首空两个汉字（两个全角空格）
-    static let indent = "\u{3000}\u{3000}"
+    static var indent: String { Lang.isEN ? "" : "\u{3000}\u{3000}" }
 }
 
 extension String {

@@ -12,9 +12,11 @@ struct TrendingRepo: Codable, Hashable {
     /// 今日新增是否为估算值（搜索来的项目按最近加星速度推算）
     var todayEstimated: Bool? = nil
 
-    var todayLabel: String { (todayEstimated == true ? "约 " : "") + "+" + starsToday }
+    var todayLabelZh: String { (todayEstimated == true ? "约 " : "") + "+" + starsToday }
+    var todayLabel: String { Lang.isEN ? (todayEstimated == true ? "~ " : "") + "+" + starsToday : todayLabelZh }
     var isSearchPick: Bool { source != nil && source != "热榜" }
-    var sourceLabel: String { source == "新项目" ? "本月新项目" : "本月活跃" }
+    var sourceLabelZh: String { source == "新项目" ? "本月新项目" : "本月活跃" }
+    var sourceLabel: String { Lang.isEN ? (source == "新项目" ? "New this month" : "Active this month") : sourceLabelZh }
 
     var url: URL { URL(string: "https://github.com/\(fullName)")! }
     var owner: String { fullName.components(separatedBy: "/").first ?? "" }
@@ -71,7 +73,10 @@ enum Paths {
 
     static let base = dir(FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
         .appendingPathComponent("TrendBot"))
-    static let reports = dir(base.appendingPathComponent("reports"))
+    private static let reportsZh = dir(base.appendingPathComponent("reports"))
+    private static let reportsEn = dir(reportsZh.appendingPathComponent("en"))
+    /// 中文日报在 reports/，英文日报在 reports/en/
+    static var reports: URL { Lang.isEN ? reportsEn : reportsZh }
     /// claude 在这个空目录里运行，避免读到别的项目的 CLAUDE.md
     static let workspace = dir(base.appendingPathComponent("workspace"))
 
