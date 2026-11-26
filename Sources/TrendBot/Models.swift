@@ -1,0 +1,89 @@
+import Foundation
+
+struct TrendingRepo: Codable, Hashable {
+    var fullName: String
+    var description: String
+    var language: String?
+    var stars: String
+    var forks: String
+    var starsToday: String
+    /// 来源：nil/"热榜" = GitHub Trending；"本月活跃" = 最近一个月有更新的高星仓库搜索（旧日报里可能是"新项目"）
+    var source: String? = nil
+    /// 今日新增是否为估算值（搜索来的项目按最近加星速度推算）
+    var todayEstimated: Bool? = nil
+
+    var todayLabel: String { (todayEstimated == true ? "约 " : "") + "+" + starsToday }
+    var isSearchPick: Bool { source != nil && source != "热榜" }
+    var sourceLabel: String { source == "新项目" ? "本月新项目" : "本月活跃" }
+
+    var url: URL { URL(string: "https://github.com/\(fullName)")! }
+    var owner: String { fullName.components(separatedBy: "/").first ?? "" }
+    var name: String { fullName.components(separatedBy: "/").last ?? fullName }
+}
+
+struct MonetizationIdea: Codable, Hashable {
+    var title: String
+    var how: String
+    var difficulty: String
+}
+
+struct Analysis: Codable, Hashable {
+    var oneLiner: String
+    var plainExplanation: String
+    var analogy: String
+    var whoUses: String
+    var monetization: [MonetizationIdea]
+    var risks: String
+    var score: Int
+    var tags: [String]
+}
+
+struct ChatMessage: Codable, Identifiable, Hashable {
+    enum Role: String, Codable { case user, assistant, error }
+    var id = UUID()
+    var role: Role
+    var text: String
+}
+
+struct RepoEntry: Codable, Identifiable, Hashable {
+    var rank: Int
+    var repo: TrendingRepo
+    var analysis: Analysis?
+    var sessionId: String?
+    var messages: [ChatMessage] = []
+    var lastError: String?
+    var videoPath: String?
+
+    var id: String { repo.fullName }
+}
+
+struct DailyReport: Codable {
+    var date: String
+    var fetchedAt: Date
+    var entries: [RepoEntry]
+}
+
+enum Paths {
+    private static func dir(_ url: URL) -> URL {
+        try? FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+        return url
+    }
+
+    static let base = dir(FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        .appendingPathComponent("TrendBot"))
+    static let reports = dir(base.appendingPathComponent("reports"))
+    /// claude 在这个空目录里运行，避免读到别的项目的 CLAUDE.md
+    static let workspace = dir(base.appendingPathComponent("workspace"))
+
+    static func report(for date: String) -> URL {
+        reports.appendingPathComponent("\(date).json")
+    }
+}
+
+enum DateKey {
+    static func today() -> String {
+        let f = DateFormatter()
+        f.dateFormat = "yyyy-MM-dd"
+        return f.string(from: Date())
+    }
+}

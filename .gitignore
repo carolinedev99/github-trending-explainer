@@ -1,0 +1,30 @@
+# SwiftPM 编译缓存
+.build/
+.swiftpm/
+Package.resolved
+
+# 打包好的应用（要分发请放到 GitHub Releases）
+dist/
+*.app
+*.dmg
+*.zip
+
+# Xcode
+*.xcodeproj/
+xcuserdata/
+DerivedData/
+
+# 生成的媒体
+*.mp4
+*.mp3
+*.wav
+
+# 本地密钥与配置（以防以后加上）
+.env
+.env.*
+*.pem
+*.key
+.claude/settings.local.json
+
+# macOS
+.DS_Store
