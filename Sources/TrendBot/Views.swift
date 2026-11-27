@@ -11,6 +11,19 @@ struct ContentView: View {
         NavigationSplitView {
             SidebarView(selection: $selection)
                 .navigationSplitViewColumnWidth(min: 360, ideal: 440, max: 560)
+                .toolbar {
+                    ToolbarItem(placement: .navigation) {
+                        Toggle(isOn: $store.hideListed) {
+                            Label(tr("不看上过榜的", "Hide already listed"),
+                                  systemImage: store.hideListed ? "checkmark.circle.fill" : "circle")
+                                .labelStyle(.titleAndIcon)
+                        }
+                        .toggleStyle(.button)
+                        .disabled(store.isFetching)
+                        .help(tr("隐藏以前上过榜的项目，用今天其他候选补满 \(store.topN) 个",
+                                 "Skip projects from earlier days and fill up to \(store.topN) with today's other picks"))
+                    }
+                }
         } detail: {
             if let id = selection, let entry = store.entry(id) {
                 RepoDetailView(entry: entry).id(id)
@@ -85,19 +98,6 @@ struct SidebarView: View {
                 .padding(10)
                 .background(.quaternary.opacity(0.5))
             }
-            HStack {
-                Toggle(isOn: $store.hideListed) {
-                    Label(tr("不看上过榜的", "Hide already listed"),
-                          systemImage: store.hideListed ? "checkmark.circle.fill" : "circle")
-                }
-                .toggleStyle(.button)
-                .disabled(store.isFetching)
-                .help(tr("隐藏以前上过榜的项目，用今天其他候选补满 \(store.topN) 个",
-                         "Skip projects from earlier days and fill up to \(store.topN) with today's other picks"))
-                Spacer()
-            }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 8)
             if let report = store.current, !report.entries.isEmpty {
                 let rows = store.visibleEntries(report)
                 List(selection: $selection) {
