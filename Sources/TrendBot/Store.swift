@@ -12,6 +12,8 @@ final class Store: ObservableObject {
     @Published var reports: [String: DailyReport] = [:]
     @Published var selectedDate: String = DateKey.today()
     @Published var availableDates: [String] = []
+    /// 上榜历史：日期 → 当天榜单里的仓库（合并中英文日报）
+    @Published private(set) var listings: [String: Set<String>] = [:]
     @Published var isFetching = false
     @Published var banner: String?
     @Published var analyzing: Set<String> = []
@@ -26,6 +28,7 @@ final class Store: ObservableObject {
     private let maxParallel = 3
 
     init() {
+        loadListings()
         refreshDates()
         let today = DateKey.today()
         selectedDate = availableDates.contains(today) ? today : (availableDates.first ?? today)
@@ -42,6 +45,39 @@ final class Store: ObservableObject {
         let today = DateKey.today()
         selectedDate = availableDates.contains(today) ? today : (availableDates.first ?? today)
         if availableDates.contains(selectedDate) { _ = load(selectedDate) }
+    }
+
+    /// 新上榜：之前从没出现过（且之前有过日报）；连续上榜：按日历连续 2 天及以上
+    func badge(for id: String, on date: String) -> ListingBadge? {
+        guard listings[date]?.contains(id) == true else { return nil }
+        var n = 1
+        var d = date
+        while let p = DateKey.previous(d), listings[p]?.contains(id) == true {
+            n += 1
+            d = p
+        }
+        if n >= 2 { return .streak(n) }
+        let earlier = listings.filter { $0.key < date }
+        if earlier.isEmpty || earlier.values.contains(where: { $0.contains(id) }) { return nil }
+        return .new
+    }
+
+    private func loadListings() {
+        struct Slim: Decodable {
+            struct E: Decodable { struct R: Decodable { var fullName: String }; var repo: R }
+            var date: String
+            var entries: [E]
+        }
+        var map: [String: Set<String>] = [:]
+        for dir in Paths.allReportDirs {
+            let files = (try? FileManager.default.contentsOfDirectory(atPath: dir.path)) ?? []
+            for f in files where f.hasSuffix(".json") {
+                guard let data = try? Data(contentsOf: dir.appendingPathComponent(f)),
+                      let r = try? JSONDecoder().decode(Slim.self, from: data) else { continue }
+                map[r.date, default: []].formUnion(r.entries.map(\.repo.fullName))
+            }
+        }
+        listings = map
     }
 
     func entry(_ id: String) -> RepoEntry? {
@@ -79,6 +115,10 @@ final class Store: ObservableObject {
         enc.dateEncodingStrategy = .iso8601
         enc.outputFormatting = [.prettyPrinted, .withoutEscapingSlashes]
         try? enc.encode(r).write(to: Paths.report(for: date), options: .atomic)
+        let ids = Set(r.entries.map(\.id))
+        if listings[date].map({ !ids.isSubset(of: $0) }) ?? true {
+            listings[date, default: []].formUnion(ids)
+        }
         if !availableDates.contains(date) { refreshDates() }
     }
 

@@ -78,6 +78,8 @@ enum Paths {
     /// 中文日报在 reports/，英文日报在 reports/en/
     static var reports: URL { Lang.isEN ? reportsEn : reportsZh }
     static var reportsZhDir: URL { reportsZh }
+    /// 两种语言的日报目录；上榜历史与语言无关，统计时合并
+    static var allReportDirs: [URL] { [reportsZh, reportsEn] }
     /// claude 在这个空目录里运行，避免读到别的项目的 CLAUDE.md
     static let workspace = dir(base.appendingPathComponent("workspace"))
 
@@ -91,5 +93,33 @@ enum DateKey {
         let f = DateFormatter()
         f.dateFormat = "yyyy-MM-dd"
         return f.string(from: Date())
+    }
+
+    /// 日历上的前一天，格式 yyyy-MM-dd
+    static func previous(_ key: String) -> String? {
+        let f = DateFormatter()
+        f.dateFormat = "yyyy-MM-dd"
+        guard let d = f.date(from: key),
+              let p = Calendar.current.date(byAdding: .day, value: -1, to: d) else { return nil }
+        return f.string(from: p)
+    }
+}
+
+/// 某个仓库在选中日期的上榜状态
+enum ListingBadge: Equatable {
+    case new
+    case streak(Int)
+
+    var label: String {
+        switch self {
+        case .new: return tr("新上榜", "New")
+        case .streak(let n): return tr("连续上榜 \(n) 天", "\(n)-day streak")
+        }
+    }
+    var icon: String {
+        switch self {
+        case .new: return "sparkles"
+        case .streak: return "flame.fill"
+        }
     }
 }

@@ -140,6 +140,7 @@ struct RepoRow: View {
                     if let lang = entry.repo.language { Label(lang, systemImage: "chevron.left.forwardslash.chevron.right") }
                     Label(entry.repo.todayLabel, systemImage: "star.fill")
                     if entry.repo.isSearchPick { Text(entry.repo.sourceLabel).padding(.horizontal, 6).background(Capsule().fill(Color.green.opacity(0.18))) }
+                    if let b = store.badge(for: entry.id, on: store.selectedDate) { ListingBadgeView(badge: b) }
                     if let s = entry.analysis?.score { ScoreView(score: s) }
                 }
                 .uiFont(15)
@@ -150,6 +151,18 @@ struct RepoRow: View {
             if store.analyzing.contains(entry.id) { ProgressView().controlSize(.small) }
         }
         .padding(.vertical, 4)
+    }
+}
+
+struct ListingBadgeView: View {
+    let badge: ListingBadge
+
+    var body: some View {
+        Label(badge.label, systemImage: badge.icon)
+            .labelStyle(.titleAndIcon)
+            .foregroundStyle(badge == .new ? Color.blue : Color.orange)
+            .padding(.horizontal, 6)
+            .background(Capsule().fill((badge == .new ? Color.blue : Color.orange).opacity(0.15)))
     }
 }
 
@@ -228,6 +241,7 @@ struct RepoDetailView: View {
                 Label(entry.repo.stars + tr(" 星", " stars"), systemImage: "star")
                 Label(tr("今日 ", "Today ") + entry.repo.todayLabel, systemImage: "flame")
                 Label(entry.repo.forks + tr(" fork", " forks"), systemImage: "tuningfork")
+                if let b = store.badge(for: entry.id, on: store.selectedDate) { ListingBadgeView(badge: b) }
             }
             .uiFont(17)
             .foregroundStyle(.secondary)
