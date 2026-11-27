@@ -12,7 +12,7 @@ struct ContentView: View {
             SidebarView(selection: $selection)
                 .navigationSplitViewColumnWidth(min: 360, ideal: 440, max: 560)
                 .toolbar {
-                    ToolbarItem(placement: .navigation) {
+                    ToolbarItem(placement: .automatic) {
                         Toggle(isOn: $store.hideListed) {
                             Label(tr("不看上过榜的", "Hide already listed"),
                                   systemImage: store.hideListed ? "checkmark.circle.fill" : "circle")
