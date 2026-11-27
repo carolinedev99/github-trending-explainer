@@ -23,8 +23,8 @@ Requirements:
 - Xcode Command Line Tools: `xcode-select --install`
 
 ```bash
-git clone https://github.com/carolinedev99/github-trend-explainer.git
-cd github-trend-explainer
+git clone https://github.com/carolinedev99/github-trending-explainer.git
+cd github-trending-explainer
 ./build_app.sh
 ```
 
