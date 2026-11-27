@@ -55,6 +55,8 @@ struct RepoEntry: Codable, Identifiable, Hashable {
     var messages: [ChatMessage] = []
     var lastError: String?
     var videoPath: String?
+    /// 不在默认 Top 10 里、因「不看上过榜的」补进来的项目
+    var isExtra: Bool? = nil
 
     var id: String { repo.fullName }
 }
@@ -63,6 +65,11 @@ struct DailyReport: Codable {
     var date: String
     var fetchedAt: Date
     var entries: [RepoEntry]
+    /// 当天全部候选，按今日新增排序（旧日报没有）
+    var pool: [TrendingRepo]? = nil
+
+    /// 默认榜单：Top 10
+    var topEntries: [RepoEntry] { entries.filter { $0.isExtra != true } }
 }
 
 enum Paths {

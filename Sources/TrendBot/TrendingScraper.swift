@@ -18,6 +18,11 @@ enum TrendingScraper {
     /// 抓取 GitHub Trending 今日榜（全部语言），按「今日新增星数」从高到低取前 limit 个。
     /// 注意：GitHub 页面自身的顺序是它的综合热度算法，不是按今日新增排的，所以要整页抓完再排序。
     static func fetch(limit: Int = 10) async throws -> [TrendingRepo] {
+        Array(try await fetchPool().prefix(limit))
+    }
+
+    /// 全部候选（热榜整页 + 本月活跃搜索），已按今日新增从高到低排好
+    static func fetchPool() async throws -> [TrendingRepo] {
         var req = URLRequest(url: URL(string: "https://github.com/trending?since=daily")!)
         req.setValue(userAgent, forHTTPHeaderField: "User-Agent")
         req.setValue("en-US,en", forHTTPHeaderField: "Accept-Language")
@@ -35,7 +40,7 @@ enum TrendingScraper {
             let x = count(a.element.starsToday), y = count(b.element.starsToday)
             return x != y ? x > y : a.offset < b.offset     // 新增相同时保留页面原顺序
         }.map(\.element)
-        return Array(sorted.prefix(limit))
+        return sorted
     }
 
     // MARK: - 本月活跃的高星项目

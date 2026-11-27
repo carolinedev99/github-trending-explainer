@@ -50,6 +50,13 @@ struct ContentView: View {
                 .help(tr("查看历史日报", "Past daily lists"))
                 .disabled(store.availableDates.isEmpty)
 
+                Toggle(isOn: $store.hideListed) {
+                    Label(tr("不看上过榜的", "Hide already listed"), systemImage: store.hideListed ? "eye.slash.fill" : "eye.slash")
+                }
+                .toggleStyle(.button)
+                .disabled(store.isFetching)
+                .help(tr("隐藏之前任何一天上过榜的项目，用当天其余候选补满 \(store.topN) 个", "Hide projects listed on any earlier day and fill up to \(store.topN) from today's other candidates"))
+
                 Picker(tr("模型", "Model"), selection: $store.model) {
                     ForEach(Store.models, id: \.id) { Text($0.label).tag($0.id) }
                 }
@@ -86,11 +93,24 @@ struct SidebarView: View {
                 .background(.quaternary.opacity(0.5))
             }
             if let report = store.current, !report.entries.isEmpty {
+                let rows = store.visibleEntries(report)
                 List(selection: $selection) {
                     Section {
-                        ForEach(report.entries) { RepoRow(entry: $0).tag($0.id) }
+                        ForEach(rows, id: \.entry.id) { RepoRow(entry: $0.entry, rank: $0.rank).tag($0.entry.id) }
+                        if rows.isEmpty {
+                            Text(tr("这一天的项目之前都上过榜了", "Every project on this day was listed before"))
+                                .foregroundStyle(.secondary)
+                        }
                     } header: {
-                        Text(tr("抓取于 ", "Fetched ") + report.fetchedAt.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened).locale(Locale(identifier: Lang.isEN ? "en_US" : "zh_CN"))))
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(tr("抓取于 ", "Fetched ") + report.fetchedAt.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened).locale(Locale(identifier: Lang.isEN ? "en_US" : "zh_CN"))))
+                            if store.hideListed {
+                                let n = store.hiddenCount(report)
+                                Text(report.pool == nil && report.date != DateKey.today()
+                                     ? tr("已隐藏 \(n) 个上过榜的项目（这份旧日报没有更多候选可补）", "\(n) previously listed hidden (this older list has no extra candidates)")
+                                     : tr("已隐藏 \(n) 个上过榜的项目，用其余候选补上", "\(n) previously listed hidden, filled from other candidates"))
+                            }
+                        }
                     }
                 }
             } else {
@@ -112,13 +132,14 @@ struct SidebarView: View {
 struct RepoRow: View {
     @EnvironmentObject var store: Store
     let entry: RepoEntry
+    let rank: Int
 
     var body: some View {
         HStack(alignment: .top, spacing: 10) {
-            Text("\(entry.rank)")
+            Text("\(rank)")
                 .uiFont(17, .bold, design: .rounded)
                 .frame(width: 24, height: 24)
-                .background(Circle().fill(entry.rank <= 3 ? Color.orange.opacity(0.25) : Color.secondary.opacity(0.15)))
+                .background(Circle().fill(rank <= 3 ? Color.orange.opacity(0.25) : Color.secondary.opacity(0.15)))
             VStack(alignment: .leading, spacing: 4) {
                 (Text(entry.repo.owner + " / ").foregroundStyle(.secondary) + Text(entry.repo.name).bold())
                     .lineLimit(1)

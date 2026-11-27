@@ -24,6 +24,14 @@ final class Store: ObservableObject {
         didSet { UserDefaults.standard.set(model, forKey: "model") }
     }
 
+    /// 「不看上过榜的」：隐藏之前任何一天上过榜的项目，用当天其余候选补满
+    @Published var hideListed: Bool = UserDefaults.standard.bool(forKey: "hideListed") {
+        didSet {
+            UserDefaults.standard.set(hideListed, forKey: "hideListed")
+            if hideListed { Task { await prepareFresh(selectedDate) } }
+        }
+    }
+
     let topN = 10
     private let maxParallel = 3
 
@@ -45,6 +53,7 @@ final class Store: ObservableObject {
         let today = DateKey.today()
         selectedDate = availableDates.contains(today) ? today : (availableDates.first ?? today)
         if availableDates.contains(selectedDate) { _ = load(selectedDate) }
+        Task { await prepareFresh(selectedDate) }
     }
 
     /// 新上榜：之前从没出现过（且之前有过日报）；连续上榜：按日历连续 2 天及以上
@@ -80,6 +89,46 @@ final class Store: ObservableObject {
         listings = map
     }
 
+    /// 某天之前所有上过榜的项目
+    private func listedBefore(_ date: String) -> Set<String> {
+        listings.filter { $0.key < date }.values.reduce(into: Set<String>()) { $0.formUnion($1) }
+    }
+
+    /// 侧栏要显示的项目和序号
+    func visibleEntries(_ report: DailyReport) -> [(rank: Int, entry: RepoEntry)] {
+        guard hideListed else { return report.topEntries.map { ($0.rank, $0) } }
+        let seen = listedBefore(report.date)
+        let order = report.pool ?? report.topEntries.map(\.repo)
+        let fresh = order.filter { !seen.contains($0.fullName) }.prefix(topN)
+        return fresh.enumerated().compactMap { i, repo in
+            report.entries.first { $0.id == repo.fullName }.map { (i + 1, $0) }
+        }
+    }
+
+    /// 被隐藏的上过榜项目个数（只算默认 Top 10）
+    func hiddenCount(_ report: DailyReport) -> Int {
+        guard hideListed else { return 0 }
+        let seen = listedBefore(report.date)
+        return report.topEntries.filter { seen.contains($0.id) }.count
+    }
+
+    /// 打开「不看上过榜的」后，把补进来的候选加入日报并分析（只处理今天，历史日报不额外消耗额度）
+    func prepareFresh(_ date: String) async {
+        guard hideListed, date == DateKey.today(), var r = load(date), let pool = r.pool else { return }
+        let seen = listedBefore(date)
+        let want = pool.enumerated().filter { !seen.contains($0.element.fullName) }.prefix(topN)
+        var added = false
+        for (i, repo) in want where !r.entries.contains(where: { $0.id == repo.fullName }) {
+            r.entries.append(RepoEntry(rank: i + 1, repo: repo, isExtra: true))
+            added = true
+        }
+        if added {
+            reports[date] = r
+            save(date)
+        }
+        await analyzeMissing(date)
+    }
+
     func entry(_ id: String) -> RepoEntry? {
         current?.entries.first { $0.id == id }
     }
@@ -107,6 +156,7 @@ final class Store: ObservableObject {
     func select(_ date: String) {
         selectedDate = date
         load(date)
+        Task { await prepareFresh(date) }
     }
 
     private func save(_ date: String) {
@@ -139,21 +189,31 @@ final class Store: ObservableObject {
 
         let date = DateKey.today()
         do {
-            let repos = try await TrendingScraper.fetch(limit: topN)
+            let pool = try await TrendingScraper.fetchPool()
+            let repos = Array(pool.prefix(topN))
             let old = load(date)?.entries ?? []
             // 已经分析过的仓库保留结果和聊天记录，不重复消耗额度
             let entries = repos.enumerated().map { i, repo -> RepoEntry in
                 if var e = old.first(where: { $0.id == repo.fullName }) {
                     e.rank = i + 1
                     e.repo = repo
+                    e.isExtra = nil
                     return e
                 }
                 return RepoEntry(rank: i + 1, repo: repo)
             }
-            reports[date] = DailyReport(date: date, fetchedAt: Date(), entries: entries)
+            // 之前补进来的项目保留（排名按当前候选里的位置更新）
+            let topIds = Set(repos.map(\.fullName))
+            let extras = old.filter { $0.isExtra == true && !topIds.contains($0.id) }.map { e -> RepoEntry in
+                var e = e
+                if let i = pool.firstIndex(where: { $0.fullName == e.id }) { e.rank = i + 1; e.repo = pool[i] }
+                return e
+            }
+            reports[date] = DailyReport(date: date, fetchedAt: Date(), entries: entries + extras, pool: pool)
             save(date)
             selectedDate = date
             banner = nil
+            await prepareFresh(date)
             await analyzeMissing(date)
         } catch {
             banner = tr("抓取失败：", "Fetch failed: ") + error.localizedDescription
