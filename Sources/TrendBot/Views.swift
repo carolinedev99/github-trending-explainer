@@ -50,13 +50,6 @@ struct ContentView: View {
                 .help(tr("查看历史日报", "Past daily lists"))
                 .disabled(store.availableDates.isEmpty)
 
-                Toggle(isOn: $store.hideListed) {
-                    Label(tr("不看上过榜的", "Hide already listed"), systemImage: store.hideListed ? "eye.slash.fill" : "eye.slash")
-                }
-                .toggleStyle(.button)
-                .disabled(store.isFetching)
-                .help(tr("隐藏之前任何一天上过榜的项目，用当天其余候选补满 \(store.topN) 个", "Hide projects listed on any earlier day and fill up to \(store.topN) from today's other candidates"))
-
                 Picker(tr("模型", "Model"), selection: $store.model) {
                     ForEach(Store.models, id: \.id) { Text($0.label).tag($0.id) }
                 }
@@ -92,6 +85,22 @@ struct SidebarView: View {
                 .padding(10)
                 .background(.quaternary.opacity(0.5))
             }
+            HStack(alignment: .center, spacing: 10) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(tr("不看上过榜的", "Hide already listed")).uiFont(16, .medium)
+                    Text(tr("隐藏以前上过榜的项目，用今天其他候选补满 \(store.topN) 个",
+                            "Skip projects from earlier days and fill up to \(store.topN) with today's other picks"))
+                        .uiFont(13).foregroundStyle(.secondary)
+                }
+                Spacer()
+                Toggle("", isOn: $store.hideListed)
+                    .toggleStyle(.switch)
+                    .labelsHidden()
+                    .disabled(store.isFetching)
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 10)
+            Divider()
             if let report = store.current, !report.entries.isEmpty {
                 let rows = store.visibleEntries(report)
                 List(selection: $selection) {
