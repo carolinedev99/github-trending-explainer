@@ -85,22 +85,19 @@ struct SidebarView: View {
                 .padding(10)
                 .background(.quaternary.opacity(0.5))
             }
-            HStack(alignment: .center, spacing: 10) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(tr("不看上过榜的", "Hide already listed")).uiFont(16, .medium)
-                    Text(tr("隐藏以前上过榜的项目，用今天其他候选补满 \(store.topN) 个",
-                            "Skip projects from earlier days and fill up to \(store.topN) with today's other picks"))
-                        .uiFont(13).foregroundStyle(.secondary)
+            HStack {
+                Toggle(isOn: $store.hideListed) {
+                    Label(tr("不看上过榜的", "Hide already listed"),
+                          systemImage: store.hideListed ? "checkmark.circle.fill" : "circle")
                 }
+                .toggleStyle(.button)
+                .disabled(store.isFetching)
+                .help(tr("隐藏以前上过榜的项目，用今天其他候选补满 \(store.topN) 个",
+                         "Skip projects from earlier days and fill up to \(store.topN) with today's other picks"))
                 Spacer()
-                Toggle("", isOn: $store.hideListed)
-                    .toggleStyle(.switch)
-                    .labelsHidden()
-                    .disabled(store.isFetching)
             }
-            .padding(.horizontal, 14)
-            .padding(.vertical, 10)
-            Divider()
+            .padding(.horizontal, 12)
+            .padding(.vertical, 8)
             if let report = store.current, !report.entries.isEmpty {
                 let rows = store.visibleEntries(report)
                 List(selection: $selection) {
