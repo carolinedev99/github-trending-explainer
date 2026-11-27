@@ -154,6 +154,84 @@ struct RepoRow: View {
     }
 }
 
+/// 风险提醒：按「方面：」拆成一条条，方面名加粗
+struct RiskList: View {
+    let text: String
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            ForEach(Array(Self.items(text).enumerated()), id: \.offset) { _, item in
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Text("•").foregroundStyle(.secondary)
+                    BodyText(Self.styled(item), size: 17)
+                }
+            }
+        }
+        .fixedSize(horizontal: false, vertical: true)
+    }
+
+    /// 新数据每行一条；旧数据是一整段，按句子拆开，遇到「XX：」这类开头另起一条
+    static func items(_ text: String) -> [String] {
+        // 行内编号「1)…2)…」「一，…二，…」先拆成多行
+        let marked = text
+            .replacingOccurrences(of: #"(^|[。；;：:！？.])\s*(?=\d{1,2}[)）])"#, with: "$1\n", options: .regularExpression)
+            .replacingOccurrences(of: #"(^|[。；！？])\s*(?=[一二三四五六七八九十][，、])"#, with: "$1\n", options: .regularExpression)
+        let lines = marked.components(separatedBy: "\n")
+            .map { $0.trimmingCharacters(in: .whitespaces) }
+            .map { $0.replacingOccurrences(of: #"^([-*•]|\d{1,2}[.)）、]|[一二三四五六七八九十][，、])\s*"#, with: "", options: .regularExpression) }
+            .map { $0.replacingOccurrences(of: #"(?<=[。.])\s*[^。.，,]{1,8}[：:]$"#, with: "", options: .regularExpression) }
+            .filter { !$0.isEmpty && $0.range(of: #"^[^。.]{1,12}[：:]$"#, options: .regularExpression) == nil }
+        if lines.count > 1 { return lines }
+        let parts = sentences(text)
+        var out: [String] = []
+        for sentence in parts {
+            if out.isEmpty || label(sentence) != nil { out.append(sentence) }
+            else { out[out.count - 1] += (Lang.isEN ? " " : "") + sentence }
+        }
+        // 完全没有「方面：」结构时，一句一条
+        return out.count == 1 && parts.count >= 3 ? parts : out
+    }
+
+    private static func sentences(_ text: String) -> [String] {
+        var out: [String] = []
+        var cur = ""
+        let chars = Array(text)
+        for (i, c) in chars.enumerated() {
+            cur.append(c)
+            let next = i + 1 < chars.count ? chars[i + 1] : nil
+            let after = i + 2 < chars.count ? chars[i + 2] : nil
+            let zhEnd = "。！？；".contains(c) && next != "”"
+            let zhQuoteEnd = c == "”" && i > 0 && "。！？；".contains(chars[i - 1])
+            let enEnd = ".!?".contains(c) && next == " " && (after.map { $0.isUppercase || $0 == "\"" || $0 == "(" } ?? false)
+            if zhEnd || zhQuoteEnd || enEnd {
+                out.append(cur.trimmingCharacters(in: .whitespaces))
+                cur = ""
+            }
+        }
+        let rest = cur.trimmingCharacters(in: .whitespaces)
+        if !rest.isEmpty { out.append(rest) }
+        return out
+    }
+
+    /// 开头的「方面」标签，如「许可证：」「竞争方面，」「Legal and compliance:」
+    static func label(_ s: String) -> Range<String.Index>? {
+        let patterns = [#"^[^，。：:！？]{1,12}[：:]"#, #"^[^，。：]{1,6}方面[，：:]"#, #"^另外[，：]"#,
+                        #"^[A-Z][A-Za-z/&' -]{1,30}:"#, #"^(Also|Finally|Additionally),"#]
+        for p in patterns {
+            if let r = s.range(of: p, options: .regularExpression) { return r }
+        }
+        return nil
+    }
+
+    static func styled(_ s: String) -> AttributedString {
+        let t = s.zhPunct
+        guard let r = label(t) else { return AttributedString(t) }
+        var head = AttributedString(String(t[r]))
+        head.inlinePresentationIntent = .stronglyEmphasized
+        return head + AttributedString(String(t[r.upperBound...]))
+    }
+}
+
 struct ListingBadgeView: View {
     let badge: ListingBadge
 
@@ -280,7 +358,7 @@ struct RepoDetailView: View {
                     }
                 }
             }
-            Card(title: tr("风险提醒", "Risks"), icon: "exclamationmark.triangle") { BodyText(a.risks.indented, size: 17) }
+            Card(title: tr("风险提醒", "Risks"), icon: "exclamationmark.triangle") { RiskList(text: a.risks) }
             if !Lang.isEN { VideoCard(entry: entry) }
             HStack {
                 Spacer()

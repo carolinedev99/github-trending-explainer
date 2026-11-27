@@ -57,7 +57,7 @@ enum Analyzer {
         - analogy：用一个生活中的类比来解释
         - whoUses：谁会用它、在什么场景下用
         - monetization：2~4 个具体可落地的变现思路。title 是一句话标题；how 说明具体怎么做、谁会付钱、大概怎么定价、第一步做什么；difficulty 是对个人或小团队的实施难度
-        - risks：变现要注意的风险（开源许可证是否允许商用、竞争、技术门槛、合规等）
+        - risks：变现要注意的风险（开源许可证是否允许商用、竞争、技术门槛、合规等）。每个方面单独一行，以「方面：」开头，例如「许可证：……」，行与行之间用换行分隔
         - score：变现潜力 1~5 分
         - tags：不超过 3 个中文短标签
         不要编造 README 里没有的功能，不确定就直说。
@@ -124,7 +124,7 @@ enum Analyzer {
         - analogy: explain it with an everyday analogy
         - whoUses: who uses it and in what situations
         - monetization: 2-4 concrete, actionable monetization ideas. title is a one-line headline; how explains what to do, who pays, rough pricing, and the first step; difficulty is how hard it is for an individual or small team (低 = low, 中 = medium, 高 = high)
-        - risks: risks to watch when monetizing (whether the license allows commercial use, competition, technical barriers, compliance, etc.)
+        - risks: risks to watch when monetizing (whether the license allows commercial use, competition, technical barriers, compliance, etc.). Put each topic on its own line starting with "Topic: ", e.g. "License: ...", separated by newlines
         - score: monetization potential from 1 to 5
         - tags: up to 3 short English tags
         Describe only features the README supports; say so when unsure.
