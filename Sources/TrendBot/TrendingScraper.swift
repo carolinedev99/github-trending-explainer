@@ -75,10 +75,10 @@ enum TrendingScraper {
     /// 一次搜索最多看多少个候选，每个候选要多花 1 次 API（未登录每小时 60 次，README 也要用）
     static let maxCandidates = 15
 
-    /// 本月新项目：最近 30 天创建的仓库按总星数取前 10，只用来补位。
+    /// 本月新项目：最近 30 天创建、500 星以上的仓库按总星数取前 10，只用来补位（门槛高一些，减少刷星仓库）。
     /// 今日新增按「总星数 ÷ 创建以来天数」估算，不再逐个查动态，整个来源只花 1 次 API
     static func searchNewThisMonth() async throws -> [TrendingRepo] {
-        try await search("created:>=\(monthAgo()) stars:>200 fork:false archived:false", source: "新项目", limit: 10,
+        try await search("created:>=\(monthAgo()) stars:>500 fork:false archived:false", source: "新项目", limit: 10,
                          perDayFromAge: true)
     }
 

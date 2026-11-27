@@ -18,6 +18,8 @@ struct TrendingRepo: Codable, Hashable {
     var isSearchPick: Bool { source != nil && source != "热榜" }
     /// 只用来给「不看上过榜的」补位的来源，不进默认 Top 10
     var isExtendedPick: Bool { source == "语言热榜" || source == "新项目" }
+    /// 创建不到 30 天的新仓库：容易被刷星或伪装，详情页提示用户自行核实
+    var isNewRepo: Bool { source == "新项目" }
     var sourceLabelZh: String {
         switch source {
         case "新项目": return "本月新项目"
