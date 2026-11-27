@@ -7,7 +7,8 @@ struct TrendingRepo: Codable, Hashable {
     var stars: String
     var forks: String
     var starsToday: String
-    /// 来源：nil/"热榜" = GitHub Trending；"本月活跃" = 最近一个月有更新的高星仓库搜索（旧日报里可能是"新项目"）
+    /// 来源：nil/"热榜" = GitHub Trending 首页；"本月活跃" = 最近一个月有更新的高星仓库搜索；
+    /// "语言热榜" = 分语言 Trending 页；"新项目" = 最近一个月创建的仓库搜索
     var source: String? = nil
     /// 今日新增是否为估算值（搜索来的项目按最近加星速度推算）
     var todayEstimated: Bool? = nil
@@ -15,8 +16,23 @@ struct TrendingRepo: Codable, Hashable {
     var todayLabelZh: String { (todayEstimated == true ? "约 " : "") + "+" + starsToday }
     var todayLabel: String { Lang.isEN ? (todayEstimated == true ? "~ " : "") + "+" + starsToday : todayLabelZh }
     var isSearchPick: Bool { source != nil && source != "热榜" }
-    var sourceLabelZh: String { source == "新项目" ? "本月新项目" : "本月活跃" }
-    var sourceLabel: String { Lang.isEN ? (source == "新项目" ? "New this month" : "Active this month") : sourceLabelZh }
+    /// 只用来给「不看上过榜的」补位的来源，不进默认 Top 10
+    var isExtendedPick: Bool { source == "语言热榜" || source == "新项目" }
+    var sourceLabelZh: String {
+        switch source {
+        case "新项目": return "本月新项目"
+        case "语言热榜": return (language ?? "") + " 热榜"
+        default: return "本月活跃"
+        }
+    }
+    var sourceLabel: String {
+        guard Lang.isEN else { return sourceLabelZh }
+        switch source {
+        case "新项目": return "New this month"
+        case "语言热榜": return (language ?? "Language") + " trending"
+        default: return "Active this month"
+        }
+    }
 
     var url: URL { URL(string: "https://github.com/\(fullName)")! }
     var owner: String { fullName.components(separatedBy: "/").first ?? "" }

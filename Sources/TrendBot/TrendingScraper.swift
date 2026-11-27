@@ -15,32 +15,59 @@ enum ScrapeError: LocalizedError {
 enum TrendingScraper {
     static let userAgent = "Mozilla/5.0 (Macintosh) TrendBot/1.0"
 
-    /// 抓取 GitHub Trending 今日榜（全部语言），按「今日新增星数」从高到低取前 limit 个。
+    /// 默认榜单：只用热榜首页 + 本月活跃搜索，按「今日新增星数」从高到低取前 limit 个。
     /// 注意：GitHub 页面自身的顺序是它的综合热度算法，不是按今日新增排的，所以要整页抓完再排序。
     static func fetch(limit: Int = 10) async throws -> [TrendingRepo] {
-        Array(try await fetchPool().prefix(limit))
+        Array(try await fetchPool().filter { !$0.isExtendedPick }.prefix(limit))
     }
 
-    /// 全部候选（热榜整页 + 本月活跃搜索），已按今日新增从高到低排好
+    /// 「不看上过榜的」用来补位的分语言热榜
+    static let languagePages = ["python", "typescript", "javascript", "go", "rust", "java", "c++", "swift"]
+
+    /// 全部候选，已按今日新增从高到低排好：
+    /// 热榜首页 + 本月活跃搜索（默认榜单用），再加分语言热榜 + 本月新项目搜索（只用来补位）
     static func fetchPool() async throws -> [TrendingRepo] {
-        var req = URLRequest(url: URL(string: "https://github.com/trending?since=daily")!)
+        var repos = try await trendingPage(nil)
+        if repos.isEmpty { throw ScrapeError.empty }
+        // 各来源失败或额度用完就跳过
+        async let langs = languageTrending()
+        async let active = try? searchActiveThisMonth()
+        async let fresh = try? searchNewThisMonth()
+        let extra = (await active ?? []) + (await langs) + (await fresh ?? [])
+        var known = Set(repos.map { $0.fullName.lowercased() })
+        for r in extra where known.insert(r.fullName.lowercased()).inserted { repos.append(r) }
+        return repos.enumerated().sorted { a, b in
+            let x = count(a.element.starsToday), y = count(b.element.starsToday)
+            return x != y ? x > y : a.offset < b.offset     // 新增相同时保留原顺序
+        }.map(\.element)
+    }
+
+    /// 热榜页面：language 为 nil 是全部语言的首页
+    private static func trendingPage(_ language: String?) async throws -> [TrendingRepo] {
+        let path = language.map { "/" + ($0.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? $0) } ?? ""
+        var req = URLRequest(url: URL(string: "https://github.com/trending\(path)?since=daily")!)
         req.setValue(userAgent, forHTTPHeaderField: "User-Agent")
         req.setValue("en-US,en", forHTTPHeaderField: "Accept-Language")
         req.timeoutInterval = 30
         let (data, resp) = try await URLSession.shared.data(for: req)
         if let http = resp as? HTTPURLResponse, http.statusCode != 200 { throw ScrapeError.http(http.statusCode) }
-        let html = String(decoding: data, as: UTF8.self)
-        var repos = parse(html)
-        if repos.isEmpty { throw ScrapeError.empty }
-        // 补充：最近一个月有更新、总星数最多的仓库（搜索失败或额度用完就只用热榜）
-        let known = Set(repos.map { $0.fullName.lowercased() })
-        let extra = (try? await searchActiveThisMonth()) ?? []
-        repos += extra.filter { !known.contains($0.fullName.lowercased()) }
-        let sorted = repos.enumerated().sorted { a, b in
-            let x = count(a.element.starsToday), y = count(b.element.starsToday)
-            return x != y ? x > y : a.offset < b.offset     // 新增相同时保留页面原顺序
-        }.map(\.element)
-        return sorted
+        return parse(String(decoding: data, as: UTF8.self))
+    }
+
+    /// 分语言热榜（网页，不占 API 额度），今日新增是真实数字
+    private static func languageTrending() async -> [TrendingRepo] {
+        await withTaskGroup(of: [TrendingRepo].self) { group in
+            for lang in languagePages {
+                group.addTask {
+                    ((try? await trendingPage(lang)) ?? [])
+                        .filter { !looksSpammy(name: $0.fullName, desc: $0.description, stars: count($0.stars), forks: count($0.forks)) }
+                        .map { var r = $0; r.source = "语言热榜"; return r }
+                }
+            }
+            var all: [TrendingRepo] = []
+            for await page in group { all += page }
+            return all
+        }
     }
 
     // MARK: - 本月活跃的高星项目
@@ -48,15 +75,30 @@ enum TrendingScraper {
     /// 一次搜索最多看多少个候选，每个候选要多花 1 次 API（未登录每小时 60 次，README 也要用）
     static let maxCandidates = 15
 
+    /// 本月新项目：最近 30 天创建的仓库按总星数取前 10，只用来补位。
+    /// 今日新增按「总星数 ÷ 创建以来天数」估算，不再逐个查动态，整个来源只花 1 次 API
+    static func searchNewThisMonth() async throws -> [TrendingRepo] {
+        try await search("created:>=\(monthAgo()) stars:>200 fork:false archived:false", source: "新项目", limit: 10,
+                         perDayFromAge: true)
+    }
+
     /// 搜索最近 30 天有代码更新（push）的仓库，按总星数从高到低取前若干个，过滤刷星/诈骗，再估算今日新增。
     static func searchActiveThisMonth() async throws -> [TrendingRepo] {
+        try await search("pushed:>=\(monthAgo()) stars:>1000 fork:false archived:false", source: "本月活跃", limit: maxCandidates)
+    }
+
+    private static func monthAgo() -> String {
         let since = Calendar.current.date(byAdding: .day, value: -30, to: Date())!
         let day = DateFormatter()
         day.dateFormat = "yyyy-MM-dd"
         day.locale = Locale(identifier: "en_US_POSIX")
+        return day.string(from: since)
+    }
+
+    private static func search(_ query: String, source: String, limit: Int, perDayFromAge: Bool = false) async throws -> [TrendingRepo] {
         var comps = URLComponents(string: "https://api.github.com/search/repositories")!
         comps.queryItems = [
-            .init(name: "q", value: "pushed:>=\(day.string(from: since)) stars:>1000 fork:false archived:false"),
+            .init(name: "q", value: query),
             .init(name: "sort", value: "stars"), .init(name: "order", value: "desc"),
             .init(name: "per_page", value: "60"),
         ]
@@ -65,11 +107,25 @@ enum TrendingScraper {
         struct Item: Decodable {
             let full_name: String; let description: String?; let language: String?
             let stargazers_count: Int; let forks_count: Int
+            let created_at: String?
         }
         let items = try JSONDecoder().decode(Resp.self, from: data).items
             .filter { !looksSpammy(name: $0.full_name, desc: $0.description, stars: $0.stargazers_count, forks: $0.forks_count) }
-            .prefix(maxCandidates)
+            .prefix(limit)
 
+        func repo(_ i: Item, _ today: Int) -> TrendingRepo {
+            TrendingRepo(fullName: i.full_name, description: i.description ?? "", language: i.language,
+                         stars: fmt(i.stargazers_count), forks: fmt(i.forks_count),
+                         starsToday: fmt(today), source: source, todayEstimated: true)
+        }
+        if perDayFromAge {
+            let iso = ISO8601DateFormatter()
+            return items.map { i in
+                let created = i.created_at.flatMap { iso.date(from: $0) } ?? Date().addingTimeInterval(-30 * 86400)
+                let days = max(Date().timeIntervalSince(created) / 86400, 1)
+                return repo(i, Int((Double(i.stargazers_count) / days).rounded()))
+            }
+        }
         // 并发估算今日新增（一次 4 个）
         var result: [TrendingRepo] = []
         await withTaskGroup(of: TrendingRepo?.self) { group in
@@ -78,9 +134,7 @@ enum TrendingScraper {
                 guard let i = it.next() else { return }
                 group.addTask {
                     guard let today = await estimateToday(i.full_name) else { return nil }
-                    return TrendingRepo(fullName: i.full_name, description: i.description ?? "", language: i.language,
-                                        stars: fmt(i.stargazers_count), forks: fmt(i.forks_count),
-                                        starsToday: fmt(today), source: "本月活跃", todayEstimated: true)
+                    return repo(i, today)
                 }
             }
             for _ in 0..<4 { add() }

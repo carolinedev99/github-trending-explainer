@@ -190,7 +190,7 @@ final class Store: ObservableObject {
         let date = DateKey.today()
         do {
             let pool = try await TrendingScraper.fetchPool()
-            let repos = Array(pool.prefix(topN))
+            let repos = Array(pool.filter { !$0.isExtendedPick }.prefix(topN))
             let old = load(date)?.entries ?? []
             // 已经分析过的仓库保留结果和聊天记录，不重复消耗额度
             let entries = repos.enumerated().map { i, repo -> RepoEntry in

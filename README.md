@@ -43,6 +43,7 @@ pip install edge-tts
 |---|---|
 | Switch language | EN / ZH switch in the toolbar |
 | Fetch today's list | ↻ in the toolbar, or ⌘R |
+| Show only fresh projects | "Hide already listed" above the sidebar |
 | Ask a follow-up | Input box at the bottom of the detail view, ⌘↩ to send |
 | Browse past days | Calendar button in the toolbar |
 | Switch model | Model picker in the toolbar (Sonnet / Opus / Haiku) |
@@ -57,7 +58,12 @@ The list combines two sources:
 1. **GitHub Trending (today)**: stars gained today come from the numbers on the Trending page.
 2. **Active high-star projects this month**: GitHub search finds the most-starred projects with code pushed in the last 30 days. Their stars today are estimated from recent star activity, shown as "~ +928" with a green "Active this month" tag.
 
-After merging, removing duplicates and filtering out star-farming and cracking/cheat repositories, projects are ranked by stars gained today and the top 10 are kept.
+After merging, removing duplicates and filtering out star-farming and cracking/cheat repositories, projects are ranked by stars gained today and the top 10 are kept. Each project is tagged "New" on its first day in the list, or with an "N-day streak" when it stays on the list day after day.
+
+**Hide already listed** shows only projects that have never been on an earlier day's list. The 10 places are filled from a wider pool of about 140 candidates:
+
+- **Language Trending pages** for Python, TypeScript, JavaScript, Go, Rust, Java, C++ and Swift, with the real stars gained today
+- **New this month**: the most-starred projects created in the last 30 days, with stars per day averaged since creation
 
 GitHub's public API allows 60 requests per hour; each refresh uses about 26.
 
